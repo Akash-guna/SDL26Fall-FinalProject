@@ -381,7 +381,23 @@ Reshaping the model makes the same small drafter much better at rolling forward:
 - **EAGLE is the better drafter on the unchanged model**: 1.63 accepted tokens per drafting step against 1.16 for the dynamics model, at no perplexity cost.
 - **NextLat's states still help the strong drafter.** On the NextLat model EAGLE accepts 2.23 tokens per step, 36% more than on W0, and 16% more tokens per verification pass.
 - **Once the states are predictable, the drafter matters little.** On the NextLat model the small dynamics model nearly matches EAGLE (4.14 against 4.21 tokens per pass); EAGLE's attention helps mostly at the later draft positions. The small dynamics model on the NextLat model also beats EAGLE on W0 (4.14 against 3.62).
-- **For speed alone, a strong drafter is the cheaper route.** EAGLE on the unchanged model reaches 3.62 tokens per pass for free; NextLat with the small drafter needs $$\alpha = 0.5$$ and +2.2% perplexity to reach 3.73. The two are complementary: the combination drafts best.
+- **Counting tokens per pass alone, a strong drafter is the cheaper route.** EAGLE on the unchanged model reaches 3.62 tokens per pass for free; NextLat with the small drafter needs $$\alpha = 0.5$$ and +2.2% perplexity to reach 3.73. The two are complementary: the combination accepts the most tokens per pass.
+
+**Measured speed.** Tokens per pass ignores the cost of drafting itself, so we also timed each pair on the same GPU (Table 10).
+
+| Target model + drafter | Tokens per verification pass | Time (s) | Tokens per second |
+|---|---|---|---|
+| W0 + dynamics model (MLP) | 3.15 | 358 | 45.7 |
+| W0 + dynamics model (MLP), matched budget | 3.24 | 342 | 47.9 (+5%) |
+| W0 + EAGLE head | 3.62 | 336 | 48.7 (+7%) |
+| **NextLat, α = 1 + dynamics model (MLP)** | **4.14** | **272** | **60.2 (+32%)** |
+| NextLat, α = 1 + EAGLE head | 4.21 | 288 | 56.8 (+24%) |
+
+<div class="caption">Table 10. Measured generation speed for 64 prompts of 256 new tokens, run one at a time on one A100 (40 GB) in a single job; percentages are relative to the first row. There is no KV cache for the target or for EAGLE's head. The time includes a plain greedy check of two prompts, which is the same work in every row.</div>
+
+- **On the NextLat model, the MLP is faster than EAGLE**: 60.2 against 56.8 tokens per second. EAGLE accepts slightly more tokens per pass, but its attention layer makes each pass take about 8% longer.
+- **On W0, EAGLE's lead shrinks**: 15% more tokens per pass become 7% more tokens per second. Over the matched-budget MLP the lead is 2%, within the variation between jobs.
+- **The fastest pair is the NextLat model with the MLP**, 23% faster than EAGLE on W0, but at +9.7% perplexity, where EAGLE on W0 costs none.
 
 ## Discussion
 
@@ -394,7 +410,7 @@ Reshaping the model makes the same small drafter much better at rolling forward:
 ## Limitations and future work
 
 - **Scope.** One model (1.7B), one domain (FineWeb-Edu). The main runs have two seeds; pilots and analyses have one.
-- **Drafting.** One seed of each EAGLE head, trained on our data and budget rather than with EAGLE's own recipe, and drafting a single chain rather than EAGLE-2's tree. Tokens per pass is not wall-clock speed (no KV cache, as in NextLat's own evaluation), and decoding is lossless only relative to each target model.
+- **Drafting.** One seed of each EAGLE head, trained on our data and budget rather than with EAGLE's own recipe, and drafting a single chain rather than EAGLE-2's tree. EAGLE's speeds in Table 10 come from one run; the MLP rows, which we timed in two or three jobs, vary by up to 3%. Without a KV cache these are not deployment speeds: caching would make both the target and EAGLE's head cheaper, so the gaps between drafters could change. Also, decoding is lossless only relative to each target model.
 - **Benchmarks.** Three zero-shot multiple-choice tasks on the seed-1234 model. We have not measured generation quality.
 - **No like-for-like comparison with NextLat trained from scratch** on the same model and data.
 
